@@ -14,6 +14,8 @@ import (
 	bookingapp "ticket-booking-system/internal/application/booking"
 	eventapp "ticket-booking-system/internal/application/event"
 	orgapp "ticket-booking-system/internal/application/organizer"
+	paymentapp "ticket-booking-system/internal/application/payment"
+	ticketapp "ticket-booking-system/internal/application/ticket"
 	"ticket-booking-system/internal/config"
 	"ticket-booking-system/internal/delivery/http/handlers"
 	"ticket-booking-system/internal/delivery/http/middleware"
@@ -90,6 +92,15 @@ func main() {
 	defer stopWorker()
 	go bookingapp.RunExpiryWorker(workerCtx, bookingService, 30*time.Second, slog.Default())
 
+	ticketRepo := repositories.NewTicketRepository(db)
+	qr := services.NewQRGenerator(cfg.JWTSecret)
+	paymentService := paymentapp.NewService(
+		repositories.NewPaymentRepository(db),
+		repositories.NewBookingRepository(db),
+		repositories.NewInventoryRepository(db),
+		ticketRepo, qr, postgres.NewTxManager(db),
+	)
+	ticketService := ticketapp.NewService(ticketRepo, repositories.NewOrganizerRepository(db), qr)
 	router := gin.New()
 	router.Use(gin.Logger(), gin.Recovery())
 
@@ -98,6 +109,8 @@ func main() {
 		Organizer:      handlers.NewOrganizerHandler(orgService),
 		Event:          handlers.NewEventHandler(eventService),
 		Booking:        handlers.NewBookingHandler(bookingService),
+		Payment:        handlers.NewPaymentHandler(paymentService),
+		Ticket:         handlers.NewTicketHandler(ticketService),
 		AuthMiddleware: middleware.Authenticate(jwtService),
 	})
 

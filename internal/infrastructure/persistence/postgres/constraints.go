@@ -7,6 +7,7 @@ import "gorm.io/gorm"
 // Call it right after AutoMigrate in your migrate function.
 func ApplyConstraints(db *gorm.DB) error {
 	stmts := []string{
+		// Ticket inventory constraints
 		`DO $$ BEGIN
 			IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_ticket_inventory') THEN
 				ALTER TABLE ticket_types ADD CONSTRAINT chk_ticket_inventory
@@ -14,22 +15,45 @@ func ApplyConstraints(db *gorm.DB) error {
 				       AND sold_quantity + reserved_quantity <= total_quantity);
 			END IF;
 		END $$`,
+
+		// Booking constraints
 		`DO $$ BEGIN
 			IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_booking_item_quantity') THEN
 				ALTER TABLE booking_items ADD CONSTRAINT chk_booking_item_quantity CHECK (quantity > 0);
 			END IF;
 		END $$`,
+
 		`DROP INDEX IF EXISTS idx_bookings_idempotency_key`,
+
 		`CREATE UNIQUE INDEX IF NOT EXISTS uq_bookings_attendee_idempotency
 			ON bookings (attendee_user_id, idempotency_key)
 			WHERE idempotency_key IS NOT NULL AND attendee_user_id IS NOT NULL`,
+
 		`CREATE INDEX IF NOT EXISTS idx_bookings_pending_expiry
 			ON bookings (reservation_expires_at) WHERE status = 'PENDING'`,
+
+		// Payment constraints
+		`DROP INDEX IF EXISTS idx_payments_idempotency_key`,
+
+		`CREATE UNIQUE INDEX IF NOT EXISTS uq_payments_booking_idempotency
+			ON payments (booking_id, idempotency_key)
+			WHERE idempotency_key IS NOT NULL`,
+
+		`CREATE UNIQUE INDEX IF NOT EXISTS uq_payments_one_pending_per_booking
+			ON payments (booking_id) WHERE status = 'PENDING'`,
+
+		`DO $$ BEGIN
+			IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_payment_amount') THEN
+				ALTER TABLE payments ADD CONSTRAINT chk_payment_amount CHECK (amount >= 0);
+			END IF;
+		END $$`,
 	}
+
 	for _, s := range stmts {
 		if err := db.Exec(s).Error; err != nil {
 			return err
 		}
 	}
+
 	return nil
 }

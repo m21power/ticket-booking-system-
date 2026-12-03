@@ -31,7 +31,7 @@ type Payment struct {
 	Status               PaymentStatus   `gorm:"type:varchar(20);not null;default:PENDING"`
 	Amount               decimal.Decimal `gorm:"type:numeric(12,2);not null"`
 	Currency             string          `gorm:"size:3;not null;default:ETB"`
-	IdempotencyKey       *string         `gorm:"size:100;uniqueIndex"`
+	IdempotencyKey       *string         `gorm:"size:100"`
 	TransactionReference *string         `gorm:"size:100;uniqueIndex"`
 	FailureReason        *string         `gorm:"type:text"`
 	PaidAt               *time.Time

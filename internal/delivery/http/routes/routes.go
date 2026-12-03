@@ -15,6 +15,8 @@ type Deps struct {
 	Organizer      *handlers.OrganizerHandler
 	Event          *handlers.EventHandler
 	Booking        *handlers.BookingHandler
+	Payment        *handlers.PaymentHandler
+	Ticket         *handlers.TicketHandler
 	AuthMiddleware gin.HandlerFunc
 }
 
@@ -59,6 +61,12 @@ func Setup(router *gin.Engine, db *gorm.DB, deps Deps) {
 	}
 	if deps.Booking != nil {
 		registerBookingRoutes(v1, deps.Booking, deps.AuthMiddleware)
+	}
+	if deps.Payment != nil {
+		registerPaymentRoutes(v1, deps.Payment, deps.AuthMiddleware)
+	}
+	if deps.Ticket != nil {
+		registerTicketRoutes(v1, deps.Ticket, deps.AuthMiddleware)
 	}
 }
 

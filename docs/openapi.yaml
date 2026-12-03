@@ -18,6 +18,8 @@ tags:
   - name: Admin - Organizers
   - name: Events
   - name: Booking
+  - name: Payment
+  - name: Ticket
 
 paths:
   /auth/register:
@@ -761,6 +763,244 @@ paths:
                   { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
               },
           }
+  /bookings/{id}/payments:
+    post:
+      tags: [Payment]
+      summary: Initiate a simulated payment for a pending booking
+      description: >
+        Attendees only (booking owner). Returns the booking's existing pending
+        payment if there is one, so repeating the call is safe. An optional
+        `Idempotency-Key` header returns the original payment for that key.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {
+            in: path,
+            name: id,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - {
+            in: header,
+            name: Idempotency-Key,
+            required: false,
+            schema: { type: string, maxLength: 100 },
+          }
+      responses:
+        "201":
+          description: Pending payment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentEnvelope" }
+        "400":
+          {
+            description: Invalid id,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "401":
+          {
+            description: Not authenticated,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "403":
+          {
+            description: Not an attendee,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "404":
+          {
+            description: Booking not found or not yours,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "409":
+          {
+            description: "booking_not_payable (confirmed, cancelled or expired)",
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "422":
+          {
+            description: Idempotency-Key too long,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+
+  /payments/{id}/simulate:
+    post:
+      tags: [Payment]
+      summary: Simulate the payment result
+      description: >
+        Attendees (payment owner) and admins. `SUCCESS` confirms the booking,
+        moves reserved stock to sold and issues tickets, all in one transaction.
+        `FAILED` leaves the booking pending so the attendee can pay again.
+        Repeating the same result is acknowledged and changes nothing; the
+        opposite result returns 409.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {
+            in: path,
+            name: id,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SimulatePaymentRequest" }
+      responses:
+        "200":
+          description: The payment after the simulated result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PaymentEnvelope" }
+        "400":
+          {
+            description: Invalid id or JSON,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "401":
+          {
+            description: Not authenticated,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "403":
+          {
+            description: Role not allowed,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "404":
+          {
+            description: Payment not found or not yours,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "409":
+          {
+            description: "booking_not_payable or payment_already_completed",
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "422":
+          {
+            description: Unknown result,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+
+  /tickets:
+    get:
+      tags: [Ticket]
+      summary: List accessible electronic tickets
+      description: >
+        Attendee sees own tickets, organizer sees tickets of own events, admin
+        sees all. `qr_token` is returned only to the attendee who owns the ticket.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {
+            in: query,
+            name: page,
+            schema: { type: integer, minimum: 1, default: 1 },
+          }
+        - {
+            in: query,
+            name: page_size,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 20 },
+          }
+        - {
+            in: query,
+            name: status,
+            schema: { type: string, enum: [ACTIVE, USED, CANCELLED] },
+          }
+        - {
+            in: query,
+            name: booking_id,
+            schema: { type: string, format: uuid },
+          }
+      responses:
+        "200":
+          description: Paged tickets
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TicketListEnvelope" }
+        "400":
+          {
+            description: Invalid booking_id,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "401":
+          {
+            description: Not authenticated,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "403":
+          {
+            description: Role not allowed,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "422":
+          {
+            description: Unknown status,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
 
 components:
   securitySchemes:
@@ -1109,6 +1349,63 @@ components:
             items:
               type: array
               items: { $ref: "#/components/schemas/Booking" }
+            page: { type: integer }
+            page_size: { type: integer }
+            total: { type: integer }
+    SimulatePaymentRequest:
+      type: object
+      required: [result]
+      properties:
+        result: { type: string, enum: [SUCCESS, FAILED] }
+        reason:
+          {
+            type: string,
+            maxLength: 500,
+            description: Failure reason (used when result is FAILED),
+          }
+    Payment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        booking_id: { type: string, format: uuid }
+        reference: { type: string, example: PAY-7H2K9QXM4D2A }
+        method: { type: string, enum: [SIMULATED_ONLINE, CASH] }
+        status: { type: string, enum: [PENDING, SUCCESS, FAILED, REFUNDED] }
+        amount: { type: string, example: "300.00" }
+        currency: { type: string, example: ETB }
+        transaction_reference:
+          { type: string, nullable: true, example: SIM-0b1c... }
+        failure_reason: { type: string, nullable: true }
+        paid_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    PaymentEnvelope:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/Payment" }
+    Ticket:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        ticket_number: { type: string, example: TKT-7H2K9QXM4D2A }
+        booking_id: { type: string, format: uuid }
+        event_id: { type: string, format: uuid }
+        ticket_type_id: { type: string, format: uuid }
+        status: { type: string, enum: [ACTIVE, USED, CANCELLED] }
+        issued_at: { type: string, format: date-time }
+        used_at: { type: string, format: date-time, nullable: true }
+        qr_token:
+          type: string
+          description: Secret value to encode in the QR code. Present only for the owning attendee.
+    TicketListEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            items:
+              type: array
+              items: { $ref: "#/components/schemas/Ticket" }
             page: { type: integer }
             page_size: { type: integer }
             total: { type: integer }

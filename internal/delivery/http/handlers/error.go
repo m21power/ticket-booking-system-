@@ -12,11 +12,14 @@ import (
 	bookingapp "ticket-booking-system/internal/application/booking"
 	eventapp "ticket-booking-system/internal/application/event"
 	orgapp "ticket-booking-system/internal/application/organizer"
+	paymentapp "ticket-booking-system/internal/application/payment"
+	ticketapp "ticket-booking-system/internal/application/ticket"
 	"ticket-booking-system/internal/delivery/http/middleware"
 	"ticket-booking-system/internal/delivery/http/response"
 	bkdomain "ticket-booking-system/internal/domain/booking"
 	evdomain "ticket-booking-system/internal/domain/event"
 	orgdomain "ticket-booking-system/internal/domain/organizer"
+	pmdomain "ticket-booking-system/internal/domain/payment"
 	"ticket-booking-system/internal/domain/user"
 )
 
@@ -79,6 +82,17 @@ func respondError(c *gin.Context, err error) {
 		response.Error(c, http.StatusConflict, "not_on_sale", err.Error())
 	case errors.Is(err, bkdomain.ErrInvalidTransition):
 		response.Error(c, http.StatusConflict, "invalid_state", err.Error())
+		// payments and tickets
+	case errors.Is(err, paymentapp.ErrValidation), errors.Is(err, ticketapp.ErrValidation):
+		response.Error(c, http.StatusUnprocessableEntity, "validation_failed", err.Error())
+	case errors.Is(err, pmdomain.ErrNotFound):
+		response.Error(c, http.StatusNotFound, "not_found", "payment not found")
+	case errors.Is(err, pmdomain.ErrBookingNotPayable):
+		response.Error(c, http.StatusConflict, "booking_not_payable", "this booking can no longer be paid")
+	case errors.Is(err, pmdomain.ErrAlreadyFinal):
+		response.Error(c, http.StatusConflict, "payment_already_completed", "payment was already completed with a different result")
+	case errors.Is(err, pmdomain.ErrDuplicateRequest):
+		response.Error(c, http.StatusConflict, "duplicate_request", "a payment for this booking is already in progress")
 
 	default:
 		log.Printf("internal error: %v", err)

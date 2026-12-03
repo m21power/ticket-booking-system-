@@ -22,6 +22,8 @@ import (
 	bookingapp "ticket-booking-system/internal/application/booking"
 	eventapp "ticket-booking-system/internal/application/event"
 	orgapp "ticket-booking-system/internal/application/organizer"
+	paymentapp "ticket-booking-system/internal/application/payment"
+	ticketapp "ticket-booking-system/internal/application/ticket"
 	"ticket-booking-system/internal/delivery/http/handlers"
 	"ticket-booking-system/internal/delivery/http/middleware"
 	"ticket-booking-system/internal/delivery/http/routes"
@@ -72,12 +74,22 @@ func newBookingApp(t *testing.T) (*gin.Engine, *gorm.DB, *bookingapp.Service) {
 		eventRepo, userRepo, orgRepo, tx,
 	)
 
+	ticketRepo := repositories.NewTicketRepository(db)
+	qr := services.NewQRGenerator("test-qr-secret")
+	paymentSvc := paymentapp.NewService(
+		repositories.NewPaymentRepository(db), repositories.NewBookingRepository(db),
+		repositories.NewInventoryRepository(db), ticketRepo, qr, tx,
+	)
+	ticketSvc := ticketapp.NewService(ticketRepo, orgRepo, qr)
+
 	r := gin.New()
 	routes.Setup(r, db, routes.Deps{
 		Auth:           handlers.NewAuthHandler(authSvc),
 		Organizer:      handlers.NewOrganizerHandler(orgSvc),
 		Event:          handlers.NewEventHandler(eventSvc),
 		Booking:        handlers.NewBookingHandler(bookingSvc),
+		Payment:        handlers.NewPaymentHandler(paymentSvc),
+		Ticket:         handlers.NewTicketHandler(ticketSvc),
 		AuthMiddleware: middleware.Authenticate(jwtSvc),
 	})
 	return r, db, bookingSvc
