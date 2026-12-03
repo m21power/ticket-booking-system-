@@ -257,7 +257,7 @@ func newEnv(t *testing.T) *env {
 	orgs := &fakeOrgs{byOwner: map[uuid.UUID]*orgdomain.Organizer{ownerID: org}}
 	e.org = org
 
-	e.svc = NewService(e.bk, e.inv, e.pay, e.tk, e.st, events, orgs, fakeQR{}, fakeTx{})
+	e.svc = NewService(e.bk, e.inv, e.pay, e.tk, e.st, events, orgs, fakeQR{}, fakeTx{}, &fakeSales{})
 	e.svc.now = func() time.Time { return e.now }
 	return e
 }

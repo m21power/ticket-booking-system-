@@ -11,7 +11,9 @@ import (
 	"ticket-booking-system/internal/application/auth"
 	bookingapp "ticket-booking-system/internal/application/booking"
 	checkinapp "ticket-booking-system/internal/application/checkin"
+	dashapp "ticket-booking-system/internal/application/dashboard"
 	eventapp "ticket-booking-system/internal/application/event"
+	financeapp "ticket-booking-system/internal/application/finance"
 	orgapp "ticket-booking-system/internal/application/organizer"
 	paymentapp "ticket-booking-system/internal/application/payment"
 	posapp "ticket-booking-system/internal/application/pos"
@@ -22,6 +24,7 @@ import (
 	bkdomain "ticket-booking-system/internal/domain/booking"
 	ckdomain "ticket-booking-system/internal/domain/checkin"
 	evdomain "ticket-booking-system/internal/domain/event"
+	fndomain "ticket-booking-system/internal/domain/finance"
 	orgdomain "ticket-booking-system/internal/domain/organizer"
 	pmdomain "ticket-booking-system/internal/domain/payment"
 	sfdomain "ticket-booking-system/internal/domain/staff"
@@ -125,6 +128,27 @@ func respondError(c *gin.Context, err error) {
 		response.Error(c, http.StatusForbidden, "organizer_not_approved", "your organizer account must be approved before you can manage staff")
 	case errors.Is(err, sfdomain.ErrStaffInactive), errors.Is(err, sfdomain.ErrEventCancelled):
 		response.Error(c, http.StatusConflict, "invalid_state", err.Error())
+	// finance and payouts
+	case errors.Is(err, financeapp.ErrValidation):
+		response.Error(c, http.StatusUnprocessableEntity, "validation_failed", err.Error())
+	case errors.Is(err, financeapp.ErrNotAuthorized):
+		response.Error(c, http.StatusForbidden, "forbidden", err.Error())
+	case errors.Is(err, financeapp.ErrOrganizerNotApproved):
+		response.Error(c, http.StatusForbidden, "organizer_not_approved", err.Error())
+	case errors.Is(err, fndomain.ErrAccountNotFound):
+		response.Error(c, http.StatusNotFound, "not_found", "payout account not found")
+	case errors.Is(err, fndomain.ErrPayoutNotFound):
+		response.Error(c, http.StatusNotFound, "not_found", "payout request not found")
+	case errors.Is(err, fndomain.ErrInsufficientFunds):
+		response.Error(c, http.StatusConflict, "insufficient_funds", "not enough available balance")
+	case errors.Is(err, fndomain.ErrNotPending):
+		response.Error(c, http.StatusConflict, "invalid_state", "payout request is no longer pending")
+	case errors.Is(err, fndomain.ErrDuplicateRequest):
+		response.Error(c, http.StatusConflict, "duplicate_request", "this payout request is already being processed")
+	case errors.Is(err, fndomain.ErrKeyReused):
+		response.Error(c, http.StatusUnprocessableEntity, "idempotency_key_reused", "this Idempotency-Key was used with a different request")
+	case errors.Is(err, dashapp.ErrNoProfile):
+		response.Error(c, http.StatusForbidden, "profile_required", "no organizer or staff profile exists for this account")
 	default:
 		log.Printf("internal error: %v", err)
 		response.Error(c, http.StatusInternalServerError, "internal_error", "internal server error")

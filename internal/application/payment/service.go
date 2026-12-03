@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	bkdomain "ticket-booking-system/internal/domain/booking"
+	fndomain "ticket-booking-system/internal/domain/finance"
 	pmdomain "ticket-booking-system/internal/domain/payment"
 	tkdomain "ticket-booking-system/internal/domain/ticket"
 	"ticket-booking-system/internal/domain/user"
@@ -32,6 +33,7 @@ type Actor struct {
 }
 
 type Service struct {
+	sales     SaleRecorder
 	payments  pmdomain.Repository
 	bookings  bkdomain.Repository
 	inventory bkdomain.InventoryRepository
@@ -48,10 +50,11 @@ func NewService(
 	tickets tkdomain.TicketRepository,
 	qr tkdomain.QRCodec,
 	tx TxManager,
+	sales SaleRecorder,
 ) *Service {
 	return &Service{
 		payments: payments, bookings: bookings, inventory: inventory,
-		tickets: tickets, qr: qr, tx: tx, now: time.Now,
+		tickets: tickets, qr: qr, tx: tx, now: time.Now, sales: sales,
 	}
 }
 
@@ -190,6 +193,12 @@ func (s *Service) succeed(ctx context.Context, paymentID, bookingID uuid.UUID) e
 		return pmdomain.ErrBookingNotPayable // cancelled or expired first
 	}
 	if err := s.inventory.Commit(ctx, b.ReserveItems()); err != nil {
+		return err
+	}
+	if err := s.sales.RecordSale(ctx, fndomain.ConfirmedSale{
+		BookingID: b.ID, EventID: b.EventID, Gross: b.Total, Currency: b.Currency,
+		Collector: fndomain.CollectedByPlatform,
+	}); err != nil {
 		return err
 	}
 	return s.issueTickets(ctx, b, now)

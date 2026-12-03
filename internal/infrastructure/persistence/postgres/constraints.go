@@ -67,6 +67,8 @@ func ApplyConstraints(db *gorm.DB) error {
 		END $$`,
 	}
 
+	stmts = append(stmts, financeStatements()...)
+
 	for _, s := range stmts {
 		if err := db.Exec(s).Error; err != nil {
 			return err

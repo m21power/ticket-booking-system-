@@ -13,7 +13,9 @@ import (
 	"ticket-booking-system/internal/application/auth"
 	bookingapp "ticket-booking-system/internal/application/booking"
 	checkinapp "ticket-booking-system/internal/application/checkin"
+	dashboardapp "ticket-booking-system/internal/application/dashboard"
 	eventapp "ticket-booking-system/internal/application/event"
+	financeapp "ticket-booking-system/internal/application/finance"
 	orgapp "ticket-booking-system/internal/application/organizer"
 	paymentapp "ticket-booking-system/internal/application/payment"
 	posapp "ticket-booking-system/internal/application/pos"
@@ -95,13 +97,25 @@ func main() {
 	defer stopWorker()
 	go bookingapp.RunExpiryWorker(workerCtx, bookingService, 30*time.Second, slog.Default())
 
+	accountCipher, err := security.NewAccountCipher(cfg.PayoutEncryptionKey)
+	if err != nil {
+		log.Fatalf("PAYOUT_ENCRYPTION_KEY error: %v", err)
+	}
+	financeRepo := repositories.NewFinanceRepository(db)
+	financeService := financeapp.NewService(
+		financeRepo, financeRepo, financeRepo,
+		repositories.NewEventRepository(db),
+		repositories.NewOrganizerRepository(db),
+		accountCipher, postgres.NewTxManager(db),
+	)
+
 	ticketRepo := repositories.NewTicketRepository(db)
 	qr := services.NewQRGenerator(cfg.JWTSecret)
 	paymentService := paymentapp.NewService(
 		repositories.NewPaymentRepository(db),
 		repositories.NewBookingRepository(db),
 		repositories.NewInventoryRepository(db),
-		ticketRepo, qr, postgres.NewTxManager(db),
+		ticketRepo, qr, postgres.NewTxManager(db), financeService,
 	)
 	ticketService := ticketapp.NewService(ticketRepo, repositories.NewOrganizerRepository(db), qr)
 
@@ -124,6 +138,7 @@ func main() {
 		repositories.NewOrganizerRepository(db),
 		qr,
 		postgres.NewTxManager(db),
+		financeService,
 	)
 
 	checkinService := checkinapp.NewService(
@@ -135,10 +150,18 @@ func main() {
 		postgres.NewTxManager(db),
 	)
 
+	dashboardService := dashboardapp.NewService(
+		repositories.NewDashboardRepository(db),
+		financeRepo,
+		repositories.NewOrganizerRepository(db),
+		repositories.NewStaffRepository(db),
+	)
+
 	router := gin.New()
 	router.Use(gin.Logger(), gin.Recovery())
 
 	routes.Setup(router, db, routes.Deps{
+		Finance:        handlers.NewFinanceHandler(financeService),
 		Auth:           handlers.NewAuthHandler(authService),
 		Organizer:      handlers.NewOrganizerHandler(orgService),
 		Event:          handlers.NewEventHandler(eventService),
@@ -148,6 +171,7 @@ func main() {
 		Staff:          handlers.NewStaffHandler(staffService),
 		POS:            handlers.NewPOSHandler(posService),
 		Checkin:        handlers.NewCheckinHandler(checkinService),
+		Dashboard:      handlers.NewDashboardHandler(dashboardService),
 		AuthMiddleware: middleware.Authenticate(jwtService),
 	})
 

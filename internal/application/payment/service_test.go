@@ -178,7 +178,7 @@ func newEnv(t *testing.T) *env {
 		},
 		tk: &fakeTickets{},
 	}
-	e.svc = NewService(e.pay, e.bk, e.inv, e.tk, fakeQR{}, fakeTx{})
+	e.svc = NewService(e.pay, e.bk, e.inv, e.tk, fakeQR{}, fakeTx{}, &fakeSales{})
 	e.svc.now = func() time.Time { return e.now }
 	return e
 }

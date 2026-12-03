@@ -22,6 +22,7 @@ import (
 	bookingapp "ticket-booking-system/internal/application/booking"
 	checkinapp "ticket-booking-system/internal/application/checkin"
 	eventapp "ticket-booking-system/internal/application/event"
+	financeapp "ticket-booking-system/internal/application/finance"
 	orgapp "ticket-booking-system/internal/application/organizer"
 	paymentapp "ticket-booking-system/internal/application/payment"
 	posapp "ticket-booking-system/internal/application/pos"
@@ -77,11 +78,18 @@ func newBookingApp(t *testing.T) (*gin.Engine, *gorm.DB, *bookingapp.Service) {
 		eventRepo, userRepo, orgRepo, tx,
 	)
 
+	accountCipher, err := security.NewAccountCipher("0123456789abcdef0123456789abcdef")
+	require.NoError(t, err)
+	financeRepo := repositories.NewFinanceRepository(db)
+	financeSvc := financeapp.NewService(
+		financeRepo, financeRepo, financeRepo, eventRepo, orgRepo, accountCipher, tx,
+	)
+
 	ticketRepo := repositories.NewTicketRepository(db)
 	qr := services.NewQRGenerator("test-qr-secret")
 	paymentSvc := paymentapp.NewService(
 		repositories.NewPaymentRepository(db), repositories.NewBookingRepository(db),
-		repositories.NewInventoryRepository(db), ticketRepo, qr, tx,
+		repositories.NewInventoryRepository(db), ticketRepo, qr, tx, financeSvc,
 	)
 	ticketSvc := ticketapp.NewService(ticketRepo, orgRepo, qr)
 	checkinSvc := checkinapp.NewService(
@@ -91,7 +99,7 @@ func newBookingApp(t *testing.T) (*gin.Engine, *gorm.DB, *bookingapp.Service) {
 	posSvc := posapp.NewService(
 		repositories.NewBookingRepository(db), repositories.NewInventoryRepository(db),
 		repositories.NewPaymentRepository(db), ticketRepo, repositories.NewStaffRepository(db),
-		eventRepo, orgRepo, qr, tx,
+		eventRepo, orgRepo, qr, tx, financeSvc,
 	)
 
 	staffSvc := staffapp.NewService(
@@ -110,6 +118,7 @@ func newBookingApp(t *testing.T) (*gin.Engine, *gorm.DB, *bookingapp.Service) {
 		Staff:          handlers.NewStaffHandler(staffSvc),
 		POS:            handlers.NewPOSHandler(posSvc),
 		Checkin:        handlers.NewCheckinHandler(checkinSvc),
+		Finance:        handlers.NewFinanceHandler(financeSvc),
 		AuthMiddleware: middleware.Authenticate(jwtSvc),
 	})
 	return r, db, bookingSvc

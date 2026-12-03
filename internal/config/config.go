@@ -19,6 +19,8 @@ type Config struct {
 	DBName     string
 	DBSSLMode  string
 
+	PayoutEncryptionKey string
+
 	JWTSecret       string
 	JWTIssuer       string
 	AccessTokenTTL  time.Duration
@@ -38,6 +40,8 @@ func Load() (*Config, error) {
 		DBPassword: getEnv("DB_PASSWORD", ""),
 		DBName:     getEnv("DB_NAME", "ticket_booking"),
 		DBSSLMode:  getEnv("DB_SSLMODE", "disable"),
+
+		PayoutEncryptionKey: getEnv("PAYOUT_ENCRYPTION_KEY", ""),
 
 		JWTSecret: getEnv("JWT_SECRET", ""),
 		JWTIssuer: getEnv("JWT_ISSUER", "brothers-it-ticketing"),

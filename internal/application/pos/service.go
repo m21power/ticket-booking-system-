@@ -13,6 +13,7 @@ import (
 
 	bkdomain "ticket-booking-system/internal/domain/booking"
 	evdomain "ticket-booking-system/internal/domain/event"
+	fndomain "ticket-booking-system/internal/domain/finance"
 	orgdomain "ticket-booking-system/internal/domain/organizer"
 	pmdomain "ticket-booking-system/internal/domain/payment"
 	sfdomain "ticket-booking-system/internal/domain/staff"
@@ -78,6 +79,7 @@ type OrganizerReader interface {
 }
 
 type Service struct {
+	sales     SaleRecorder
 	bookings  BookingStore
 	inventory Inventory
 	payments  PaymentStore
@@ -100,10 +102,11 @@ func NewService(
 	orgs OrganizerReader,
 	qr tkdomain.QRCodec,
 	tx TxManager,
+	sales SaleRecorder,
 ) *Service {
 	return &Service{
 		bookings: bookings, inventory: inventory, payments: payments, tickets: tickets,
-		staff: staff, events: events, orgs: orgs, qr: qr, tx: tx, now: time.Now,
+		staff: staff, events: events, orgs: orgs, qr: qr, tx: tx, now: time.Now, sales: sales,
 	}
 }
 
@@ -211,6 +214,13 @@ func (s *Service) Sell(ctx context.Context, actor Actor, in SellInput) (*Sale, e
 			TransactionReference: &txRef, PaidAt: &paidAt,
 		}
 		if err := s.payments.Create(ctx, p); err != nil {
+			return err
+		}
+
+		if err := s.sales.RecordSale(ctx, fndomain.ConfirmedSale{
+			BookingID: b.ID, EventID: b.EventID, Gross: b.Total, Currency: b.Currency,
+			Collector: fndomain.CollectedByOrganizer,
+		}); err != nil {
 			return err
 		}
 

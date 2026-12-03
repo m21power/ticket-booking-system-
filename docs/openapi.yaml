@@ -1569,6 +1569,411 @@ paths:
                   { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
               },
           }
+  /finance/balance:
+    get:
+      summary: Organizer balance
+      description: "Role: organizer"
+      tags:
+        - Finance
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BalanceEnvelope"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Wrong role or organizer not approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /finance/accounts:
+    post:
+      summary: Add a payout bank account (number is stored encrypted; only last4 is returned)
+      description: "Role: organizer"
+      tags:
+        - Finance
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountRequest"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountEnvelope"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Wrong role or organizer not approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      summary: List my payout accounts
+      description: "Role: organizer"
+      tags:
+        - Finance
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            maximum: 100
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountListEnvelope"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Wrong role or organizer not approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /finance/payouts:
+    post:
+      summary: Request a payout (reserves funds while pending)
+      description: "Role: organizer"
+      tags:
+        - Finance
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: Repeating a request with the same key returns the original payout
+          schema:
+            type: string
+            maxLength: 100
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayoutRequest"
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutEnvelope"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Wrong role or organizer not approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict (insufficient funds or payout no longer pending)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      summary: List my payout requests
+      description: "Role: organizer"
+      tags:
+        - Finance
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            maximum: 100
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PENDING, APPROVED, REJECTED, CANCELLED]
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutListEnvelope"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Wrong role or organizer not approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/payouts:
+    get:
+      summary: List all payout requests
+      description: "Role: admin"
+      tags:
+        - Finance
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            maximum: 100
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PENDING, APPROVED, REJECTED, CANCELLED]
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutListEnvelope"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Wrong role or organizer not approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/payouts/{id}/approve:
+    post:
+      summary: Approve a payout (debits the ledger exactly once)
+      description: "Role: admin"
+      tags:
+        - Finance
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveRequest"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutEnvelope"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Wrong role or organizer not approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict (insufficient funds or payout no longer pending)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/payouts/{id}/reject:
+    post:
+      summary: Reject a payout (reason required; releases reserved funds)
+      description: "Role: admin"
+      tags:
+        - Finance
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectRequest"
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutEnvelope"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Wrong role or organizer not approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict (insufficient funds or payout no longer pending)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /dashboard:
+    get:
+      summary: Role-specific dashboard
+      description: >
+        Returns one section (admin, organizer, attendee, pos or scanner) matching the
+        caller's role. Money values are decimal strings in ETB. "Today" is Ethiopia time (UTC+3).
+      tags: [Dashboard]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Dashboard data for the authenticated role
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  role:
+                    {
+                      type: string,
+                      enum: [ADMIN, ORGANIZER, ATTENDEE, POS, SCANNER],
+                    }
+                  admin: { type: object }
+                  organizer: { type: object }
+                  attendee: { type: object }
+                  pos: { type: object }
+                  scanner: { type: object }
+        "401": { description: Missing or invalid token }
+        "403": { description: Organizer or staff profile missing }
+        "500": { description: Internal error }
 
 components:
   securitySchemes:
@@ -1809,6 +2214,147 @@ components:
       properties:
         refresh_token: { type: string }
 
+    AccountRequest:
+      type: object
+      required: [account_name, bank_name, account_number]
+      properties:
+        account_name:
+          type: string
+        bank_name:
+          type: string
+        account_number:
+          type: string
+          description: 6-34 letters or digits
+        is_default:
+          type: boolean
+    Account:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        account_name:
+          type: string
+        bank_name:
+          type: string
+        last4:
+          type: string
+        is_default:
+          type: boolean
+        active:
+          type: boolean
+    AccountEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/Account"
+    AccountListEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Account"
+            page:
+              type: integer
+            page_size:
+              type: integer
+            total:
+              type: integer
+    Balance:
+      type: object
+      properties:
+        ledger:
+          type: string
+          example: "950.00"
+        available:
+          type: string
+          description: ledger minus pending payout requests
+        currency:
+          type: string
+          example: ETB
+    BalanceEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/Balance"
+    PayoutRequest:
+      type: object
+      required: [payout_account_id, amount]
+      properties:
+        payout_account_id:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          example: "500.00"
+          description: positive, at most 2 decimals
+    ApproveRequest:
+      type: object
+      properties:
+        notes:
+          type: string
+    RejectRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+    Payout:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        organizer_id:
+          type: string
+          format: uuid
+        amount:
+          type: string
+        currency:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, APPROVED, REJECTED, CANCELLED]
+        requested_at:
+          type: string
+          format: date-time
+        reviewed_at:
+          type: string
+          format: date-time
+          nullable: true
+        admin_notes:
+          type: string
+          nullable: true
+        transaction_reference:
+          type: string
+          nullable: true
+        account:
+          $ref: "#/components/schemas/Account"
+    PayoutEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/Payout"
+    PayoutListEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/Payout"
+            page:
+              type: integer
+            page_size:
+              type: integer
+            total:
+              type: integer
     User:
       type: object
       properties:

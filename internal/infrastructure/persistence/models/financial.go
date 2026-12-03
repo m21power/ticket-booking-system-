@@ -94,6 +94,7 @@ type FinancialTransaction struct {
 }
 
 type PayoutRequest struct {
+	IdempotencyKey  *string         `gorm:"size:120"`
 	ID              uuid.UUID       `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
 	OrganizerID     uuid.UUID       `gorm:"type:uuid;not null;index"`
 	PayoutAccountID uuid.UUID       `gorm:"type:uuid;not null"`

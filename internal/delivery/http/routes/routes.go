@@ -20,6 +20,8 @@ type Deps struct {
 	Staff          *handlers.StaffHandler
 	POS            *handlers.POSHandler
 	Checkin        *handlers.CheckinHandler
+	Finance        *handlers.FinanceHandler
+	Dashboard      *handlers.DashboardHandler
 	AuthMiddleware gin.HandlerFunc
 }
 
@@ -79,6 +81,12 @@ func Setup(router *gin.Engine, db *gorm.DB, deps Deps) {
 	}
 	if deps.Checkin != nil {
 		registerCheckinRoutes(v1, deps.Checkin, deps.AuthMiddleware)
+	}
+	if deps.Finance != nil {
+		registerFinanceRoutes(v1, deps.Finance, deps.AuthMiddleware)
+	}
+	if deps.Dashboard != nil {
+		registerDashboardRoutes(v1, deps.Dashboard, deps.AuthMiddleware)
 	}
 }
 
