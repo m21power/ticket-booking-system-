@@ -20,6 +20,7 @@ tags:
   - name: Booking
   - name: Payment
   - name: Ticket
+  - name: Staff
 
 paths:
   /auth/register:
@@ -1001,6 +1002,403 @@ paths:
                   { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
               },
           }
+  /organizers/me/staff:
+    post:
+      tags: [Staff]
+      summary: Create a POS or scanner staff account
+      description: >
+        Organizers only, and the organizer must be approved. Creates the login
+        (role POS or SCANNER) and the staff record in one transaction.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StaffRequest" }
+      responses:
+        "201":
+          description: The new staff member
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffEnvelope" }
+        "400":
+          {
+            description: Invalid JSON,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "401":
+          {
+            description: Not authenticated,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "403":
+          {
+            description: "Not an organizer, no profile, or not approved",
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "409":
+          {
+            description: Phone already registered,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "422":
+          {
+            description: Validation failed,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+    get:
+      tags: [Staff]
+      summary: List my organizer's staff
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {
+            in: query,
+            name: page,
+            schema: { type: integer, minimum: 1, default: 1 },
+          }
+        - {
+            in: query,
+            name: page_size,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 20 },
+          }
+      responses:
+        "200":
+          description: Paged staff
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffListEnvelope" }
+        "401":
+          {
+            description: Not authenticated,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "403":
+          {
+            description: Not an organizer or no profile,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+
+  /organizers/me/staff/{id}/activate:
+    post:
+      tags: [Staff]
+      summary: Reactivate a staff member
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {
+            in: path,
+            name: id,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+      responses:
+        "200":
+          description: The staff member
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffEnvelope" }
+        "400":
+          {
+            description: Invalid id,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "401":
+          {
+            description: Not authenticated,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "403":
+          {
+            description: Not an organizer,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "404":
+          {
+            description: Not found or not yours,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+
+  /organizers/me/staff/{id}/deactivate:
+    post:
+      tags: [Staff]
+      summary: Deactivate a staff member
+      description: Deactivated staff cannot be assigned, and POS and check-in actions reject them.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {
+            in: path,
+            name: id,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+      responses:
+        "200":
+          description: The staff member
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffEnvelope" }
+        "400":
+          {
+            description: Invalid id,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "401":
+          {
+            description: Not authenticated,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "403":
+          {
+            description: Not an organizer,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "404":
+          {
+            description: Not found or not yours,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+
+  /events/{id}/assignments:
+    get:
+      tags: [Staff]
+      summary: List staff assigned to an event
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {
+            in: path,
+            name: id,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+      responses:
+        "200":
+          description: Assigned POS and scanner staff
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffItemsEnvelope" }
+        "400":
+          {
+            description: Invalid id,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "401":
+          {
+            description: Not authenticated,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "403":
+          {
+            description: Not the event's organizer,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "404":
+          {
+            description: Event not found,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+    post:
+      tags: [Staff]
+      summary: Assign a staff member to an event
+      description: >
+        POS staff go to the event's POS list and scanners to its scanner list.
+        Repeating the call changes nothing.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {
+            in: path,
+            name: id,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssignRequest" }
+      responses:
+        "200":
+          description: The assigned staff member
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffEnvelope" }
+        "400":
+          {
+            description: Invalid id or JSON,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "401":
+          {
+            description: Not authenticated,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "403":
+          {
+            description: Not the event's organizer,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "404":
+          {
+            description: Event or staff not found,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "409":
+          {
+            description: Staff inactive or event cancelled,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+
+  /events/{id}/assignments/{staff_id}:
+    delete:
+      tags: [Staff]
+      summary: Remove a staff member from an event
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {
+            in: path,
+            name: id,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+        - {
+            in: path,
+            name: staff_id,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+      responses:
+        "204": { description: Removed }
+        "400":
+          {
+            description: Invalid id,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "401":
+          {
+            description: Not authenticated,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "403":
+          {
+            description: Not the event's organizer,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "404":
+          {
+            description: Event,
+            staff or assignment not found,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
 
 components:
   securitySchemes:
@@ -1406,6 +1804,56 @@ components:
             items:
               type: array
               items: { $ref: "#/components/schemas/Ticket" }
+            page: { type: integer }
+            page_size: { type: integer }
+            total: { type: integer }
+    StaffRequest:
+      type: object
+      required: [full_name, phone, password, staff_type]
+      properties:
+        full_name: { type: string, maxLength: 150 }
+        phone: { type: string, example: "+251911000111" }
+        password:
+          { type: string, format: password, minLength: 8, maxLength: 72 }
+        staff_type: { type: string, enum: [POS, SCANNER] }
+    AssignRequest:
+      type: object
+      required: [staff_id]
+      properties:
+        staff_id: { type: string, format: uuid }
+    Staff:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        organizer_id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        staff_type: { type: string, enum: [POS, SCANNER] }
+        active: { type: boolean }
+        full_name: { type: string }
+        phone: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+    StaffEnvelope:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/Staff" }
+    StaffItemsEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            items:
+              type: array
+              items: { $ref: "#/components/schemas/Staff" }
+    StaffListEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            items:
+              type: array
+              items: { $ref: "#/components/schemas/Staff" }
             page: { type: integer }
             page_size: { type: integer }
             total: { type: integer }

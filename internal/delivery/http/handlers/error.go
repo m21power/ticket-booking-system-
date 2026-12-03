@@ -13,6 +13,7 @@ import (
 	eventapp "ticket-booking-system/internal/application/event"
 	orgapp "ticket-booking-system/internal/application/organizer"
 	paymentapp "ticket-booking-system/internal/application/payment"
+	staffapp "ticket-booking-system/internal/application/staff"
 	ticketapp "ticket-booking-system/internal/application/ticket"
 	"ticket-booking-system/internal/delivery/http/middleware"
 	"ticket-booking-system/internal/delivery/http/response"
@@ -20,6 +21,7 @@ import (
 	evdomain "ticket-booking-system/internal/domain/event"
 	orgdomain "ticket-booking-system/internal/domain/organizer"
 	pmdomain "ticket-booking-system/internal/domain/payment"
+	sfdomain "ticket-booking-system/internal/domain/staff"
 	"ticket-booking-system/internal/domain/user"
 )
 
@@ -93,7 +95,19 @@ func respondError(c *gin.Context, err error) {
 		response.Error(c, http.StatusConflict, "payment_already_completed", "payment was already completed with a different result")
 	case errors.Is(err, pmdomain.ErrDuplicateRequest):
 		response.Error(c, http.StatusConflict, "duplicate_request", "a payment for this booking is already in progress")
-
+		// staff
+	case errors.Is(err, staffapp.ErrValidation):
+		response.Error(c, http.StatusUnprocessableEntity, "validation_failed", err.Error())
+	case errors.Is(err, sfdomain.ErrNotFound):
+		response.Error(c, http.StatusNotFound, "not_found", "staff member not found")
+	case errors.Is(err, sfdomain.ErrNotAssigned):
+		response.Error(c, http.StatusNotFound, "not_found", "staff member is not assigned to this event")
+	case errors.Is(err, sfdomain.ErrNoOrganizerProfile):
+		response.Error(c, http.StatusForbidden, "organizer_profile_required", "create your organizer profile first")
+	case errors.Is(err, sfdomain.ErrOrganizerNotApproved):
+		response.Error(c, http.StatusForbidden, "organizer_not_approved", "your organizer account must be approved before you can manage staff")
+	case errors.Is(err, sfdomain.ErrStaffInactive), errors.Is(err, sfdomain.ErrEventCancelled):
+		response.Error(c, http.StatusConflict, "invalid_state", err.Error())
 	default:
 		log.Printf("internal error: %v", err)
 		response.Error(c, http.StatusInternalServerError, "internal_error", "internal server error")
@@ -115,6 +129,7 @@ func currentUserID(c *gin.Context) (uuid.UUID, bool) {
 	id, ok := middleware.UserIDFrom(c)
 	if !ok {
 		response.Error(c, http.StatusUnauthorized, "unauthorized", "authentication required")
+
 		return uuid.Nil, false
 	}
 	return id, true

@@ -15,6 +15,7 @@ import (
 	eventapp "ticket-booking-system/internal/application/event"
 	orgapp "ticket-booking-system/internal/application/organizer"
 	paymentapp "ticket-booking-system/internal/application/payment"
+	staffapp "ticket-booking-system/internal/application/staff"
 	ticketapp "ticket-booking-system/internal/application/ticket"
 	"ticket-booking-system/internal/config"
 	"ticket-booking-system/internal/delivery/http/handlers"
@@ -101,6 +102,16 @@ func main() {
 		ticketRepo, qr, postgres.NewTxManager(db),
 	)
 	ticketService := ticketapp.NewService(ticketRepo, repositories.NewOrganizerRepository(db), qr)
+
+	staffService := staffapp.NewService(
+		repositories.NewStaffRepository(db),
+		userRepo,
+		repositories.NewOrganizerRepository(db),
+		repositories.NewEventRepository(db),
+		security.NewPasswordHasher(),
+		postgres.NewTxManager(db),
+	)
+
 	router := gin.New()
 	router.Use(gin.Logger(), gin.Recovery())
 
@@ -111,6 +122,7 @@ func main() {
 		Booking:        handlers.NewBookingHandler(bookingService),
 		Payment:        handlers.NewPaymentHandler(paymentService),
 		Ticket:         handlers.NewTicketHandler(ticketService),
+		Staff:          handlers.NewStaffHandler(staffService),
 		AuthMiddleware: middleware.Authenticate(jwtService),
 	})
 

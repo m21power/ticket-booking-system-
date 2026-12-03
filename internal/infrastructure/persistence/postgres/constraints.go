@@ -47,6 +47,13 @@ func ApplyConstraints(db *gorm.DB) error {
 				ALTER TABLE payments ADD CONSTRAINT chk_payment_amount CHECK (amount >= 0);
 			END IF;
 		END $$`,
+
+		`DO $$ BEGIN
+			IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_staff_type') THEN
+				ALTER TABLE organizer_staff ADD CONSTRAINT chk_staff_type
+				CHECK (staff_type IN ('POS','SCANNER'));
+			END IF;
+		END $$`,
 	}
 
 	for _, s := range stmts {
