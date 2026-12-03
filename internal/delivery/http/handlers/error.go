@@ -9,9 +9,11 @@ import (
 	"github.com/google/uuid"
 
 	"ticket-booking-system/internal/application/auth"
+	eventapp "ticket-booking-system/internal/application/event"
 	orgapp "ticket-booking-system/internal/application/organizer"
 	"ticket-booking-system/internal/delivery/http/middleware"
 	"ticket-booking-system/internal/delivery/http/response"
+	evdomain "ticket-booking-system/internal/domain/event"
 	orgdomain "ticket-booking-system/internal/domain/organizer"
 	"ticket-booking-system/internal/domain/user"
 )
@@ -44,6 +46,22 @@ func respondError(c *gin.Context, err error) {
 	case errors.Is(err, orgdomain.ErrAlreadyExists):
 		response.Error(c, http.StatusConflict, "already_exists", "you already have an organizer profile")
 	case errors.Is(err, orgdomain.ErrInvalidTransition):
+		response.Error(c, http.StatusConflict, "invalid_state", err.Error())
+
+	// events
+	case errors.Is(err, eventapp.ErrValidation):
+		response.Error(c, http.StatusUnprocessableEntity, "validation_failed", err.Error())
+	case errors.Is(err, evdomain.ErrNotFound):
+		response.Error(c, http.StatusNotFound, "not_found", "event not found")
+	case errors.Is(err, evdomain.ErrForbidden):
+		response.Error(c, http.StatusForbidden, "forbidden", "you do not own this event")
+	case errors.Is(err, evdomain.ErrNoOrganizerProfile):
+		response.Error(c, http.StatusForbidden, "organizer_profile_required", "create your organizer profile first")
+	case errors.Is(err, evdomain.ErrOrganizerNotApproved):
+		response.Error(c, http.StatusForbidden, "organizer_not_approved", "your organizer account must be approved before you can publish events")
+	case errors.Is(err, evdomain.ErrNoTicketTypes), errors.Is(err, evdomain.ErrEventEnded):
+		response.Error(c, http.StatusUnprocessableEntity, "validation_failed", err.Error())
+	case errors.Is(err, evdomain.ErrInvalidTransition):
 		response.Error(c, http.StatusConflict, "invalid_state", err.Error())
 
 	default:
