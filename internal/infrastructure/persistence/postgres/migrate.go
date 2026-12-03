@@ -48,5 +48,5 @@ func Migrate(db *gorm.DB) error {
 		return fmt.Errorf("failed to migrate database: %w", err)
 	}
 
-	return nil
+	return ApplyConstraints(db)
 }

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -9,6 +11,7 @@ import (
 	"time"
 
 	"ticket-booking-system/internal/application/auth"
+	bookingapp "ticket-booking-system/internal/application/booking"
 	eventapp "ticket-booking-system/internal/application/event"
 	orgapp "ticket-booking-system/internal/application/organizer"
 	"ticket-booking-system/internal/config"
@@ -72,6 +75,21 @@ func main() {
 		repositories.NewOrganizerRepository(db),
 		postgres.NewTxManager(db),
 	)
+
+	userRepo := repositories.NewUserRepository(db)
+	bookingService := bookingapp.NewService(
+		repositories.NewBookingRepository(db),
+		repositories.NewInventoryRepository(db),
+		repositories.NewEventRepository(db),
+		userRepo,
+		repositories.NewOrganizerRepository(db),
+		postgres.NewTxManager(db),
+	)
+
+	workerCtx, stopWorker := context.WithCancel(context.Background())
+	defer stopWorker()
+	go bookingapp.RunExpiryWorker(workerCtx, bookingService, 30*time.Second, slog.Default())
+
 	router := gin.New()
 	router.Use(gin.Logger(), gin.Recovery())
 
@@ -79,6 +97,7 @@ func main() {
 		Auth:           handlers.NewAuthHandler(authService),
 		Organizer:      handlers.NewOrganizerHandler(orgService),
 		Event:          handlers.NewEventHandler(eventService),
+		Booking:        handlers.NewBookingHandler(bookingService),
 		AuthMiddleware: middleware.Authenticate(jwtService),
 	})
 

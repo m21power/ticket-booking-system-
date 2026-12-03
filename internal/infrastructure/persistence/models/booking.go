@@ -40,7 +40,7 @@ type Booking struct {
 	TotalAmount          decimal.Decimal `gorm:"type:numeric(12,2);not null"`
 	Currency             string          `gorm:"size:3;not null;default:ETB"`
 	ReservationExpiresAt *time.Time
-	IdempotencyKey       *string `gorm:"size:100;uniqueIndex"`
+	IdempotencyKey       *string `gorm:"size:100"`
 	ConfirmedAt          *time.Time
 	CreatedAt            time.Time
 	UpdatedAt            time.Time

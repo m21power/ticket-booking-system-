@@ -9,10 +9,12 @@ import (
 	"github.com/google/uuid"
 
 	"ticket-booking-system/internal/application/auth"
+	bookingapp "ticket-booking-system/internal/application/booking"
 	eventapp "ticket-booking-system/internal/application/event"
 	orgapp "ticket-booking-system/internal/application/organizer"
 	"ticket-booking-system/internal/delivery/http/middleware"
 	"ticket-booking-system/internal/delivery/http/response"
+	bkdomain "ticket-booking-system/internal/domain/booking"
 	evdomain "ticket-booking-system/internal/domain/event"
 	orgdomain "ticket-booking-system/internal/domain/organizer"
 	"ticket-booking-system/internal/domain/user"
@@ -62,6 +64,20 @@ func respondError(c *gin.Context, err error) {
 	case errors.Is(err, evdomain.ErrNoTicketTypes), errors.Is(err, evdomain.ErrEventEnded):
 		response.Error(c, http.StatusUnprocessableEntity, "validation_failed", err.Error())
 	case errors.Is(err, evdomain.ErrInvalidTransition):
+		response.Error(c, http.StatusConflict, "invalid_state", err.Error())
+		// bookings
+	case errors.Is(err, bookingapp.ErrValidation),
+		errors.Is(err, bkdomain.ErrInvalidQuantity),
+		errors.Is(err, bkdomain.ErrDuplicateItem),
+		errors.Is(err, bkdomain.ErrTicketNotFound):
+		response.Error(c, http.StatusUnprocessableEntity, "validation_failed", err.Error())
+	case errors.Is(err, bkdomain.ErrNotFound):
+		response.Error(c, http.StatusNotFound, "not_found", "booking not found")
+	case errors.Is(err, bkdomain.ErrInsufficientStock):
+		response.Error(c, http.StatusConflict, "insufficient_stock", "not enough tickets available")
+	case errors.Is(err, bkdomain.ErrEventNotOnSale), errors.Is(err, bkdomain.ErrTicketNotOnSale):
+		response.Error(c, http.StatusConflict, "not_on_sale", err.Error())
+	case errors.Is(err, bkdomain.ErrInvalidTransition):
 		response.Error(c, http.StatusConflict, "invalid_state", err.Error())
 
 	default:

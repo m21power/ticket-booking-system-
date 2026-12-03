@@ -17,6 +17,7 @@ tags:
   - name: Organizers
   - name: Admin - Organizers
   - name: Events
+  - name: Booking
 
 paths:
   /auth/register:
@@ -513,6 +514,253 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
         "500": { $ref: "#/components/responses/InternalError" }
+  /bookings:
+    post:
+      tags: [Bookings]
+      summary: Reserve tickets and create a pending booking
+      description: >
+        Attendees only. Reserves stock for 15 minutes. Send an optional
+        `Idempotency-Key` header; repeating it returns the original booking
+        without reserving again.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema: { type: string, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BookingRequest" }
+      responses:
+        "201":
+          description: Booking created (or the original booking on an idempotent replay)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BookingEnvelope" }
+        "400":
+          {
+            description: Invalid JSON,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "401":
+          {
+            description: Not authenticated,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "403":
+          {
+            description: Not an attendee,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "404":
+          {
+            description: Event not found,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "409":
+          {
+            description: "insufficient_stock or not_on_sale",
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "422":
+          {
+            description: Validation failed,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+    get:
+      tags: [Bookings]
+      summary: List accessible bookings
+      description: Attendee sees own bookings, organizer sees bookings of own events, admin sees all.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {
+            in: query,
+            name: page,
+            schema: { type: integer, minimum: 1, default: 1 },
+          }
+        - {
+            in: query,
+            name: page_size,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 20 },
+          }
+        - in: query
+          name: status
+          schema:
+            {
+              type: string,
+              enum: [PENDING, CONFIRMED, FAILED, CANCELLED, EXPIRED, REFUNDED],
+            }
+        - { in: query, name: event_id, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Paged bookings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BookingListEnvelope" }
+        "400":
+          {
+            description: Invalid event_id,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "401":
+          {
+            description: Not authenticated,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "403":
+          {
+            description: Role not allowed,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "422":
+          {
+            description: Unknown status,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+
+  /bookings/{id}:
+    get:
+      tags: [Bookings]
+      summary: Retrieve a booking
+      description: Returns 404 for bookings the caller may not see.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {
+            in: path,
+            name: id,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+      responses:
+        "200":
+          description: The booking
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BookingEnvelope" }
+        "400":
+          {
+            description: Invalid id,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "401":
+          {
+            description: Not authenticated,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "404":
+          {
+            description: Not found,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+
+  /bookings/{id}/cancel:
+    post:
+      tags: [Bookings]
+      summary: Cancel a pending booking and release its tickets
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {
+            in: path,
+            name: id,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+      responses:
+        "200":
+          description: The cancelled booking
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BookingEnvelope" }
+        "401":
+          {
+            description: Not authenticated,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "403":
+          {
+            description: Not an attendee,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "404":
+          {
+            description: Not found or not yours,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
+        "409":
+          {
+            description: Booking is no longer pending,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: "#/components/schemas/ErrorEnvelope" } },
+              },
+          }
 
 components:
   securitySchemes:
@@ -798,3 +1046,69 @@ components:
                 type: array,
                 items: { $ref: "#/components/schemas/TicketType" },
               }
+    BookingRequest:
+      type: object
+      required: [event_id, items]
+      properties:
+        event_id: { type: string, format: uuid }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            required: [ticket_type_id, quantity]
+            properties:
+              ticket_type_id: { type: string, format: uuid }
+              quantity: { type: integer, minimum: 1 }
+    BookingItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        ticket_type_id: { type: string, format: uuid }
+        quantity: { type: integer }
+        unit_price: { type: string, example: "100.00" }
+        subtotal: { type: string, example: "200.00" }
+    Booking:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        reference: { type: string, example: BK-7H2K9QXM4D }
+        event_id: { type: string, format: uuid }
+        attendee_id: { type: string, format: uuid, nullable: true }
+        channel: { type: string, enum: [ONLINE, POS] }
+        status:
+          {
+            type: string,
+            enum: [PENDING, CONFIRMED, FAILED, CANCELLED, EXPIRED, REFUNDED],
+          }
+        customer_name: { type: string }
+        customer_phone: { type: string, nullable: true }
+        customer_email: { type: string, nullable: true }
+        subtotal: { type: string, example: "700.00" }
+        total: { type: string, example: "700.00" }
+        currency: { type: string, example: ETB }
+        reservation_expires_at:
+          { type: string, format: date-time, nullable: true }
+        confirmed_at: { type: string, format: date-time, nullable: true }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/BookingItem" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    BookingEnvelope:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/Booking" }
+    BookingListEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            items:
+              type: array
+              items: { $ref: "#/components/schemas/Booking" }
+            page: { type: integer }
+            page_size: { type: integer }
+            total: { type: integer }
