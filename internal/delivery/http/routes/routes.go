@@ -5,9 +5,17 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+
+	"ticket-booking-system/internal/delivery/http/handlers"
 )
 
-func Setup(router *gin.Engine, db *gorm.DB) {
+// Deps holds everything the routes need. Future modules add fields here.
+type Deps struct {
+	Auth           *handlers.AuthHandler
+	AuthMiddleware gin.HandlerFunc
+}
+
+func Setup(router *gin.Engine, db *gorm.DB, deps Deps) {
 	router.GET("/health", func(c *gin.Context) {
 		sqlDB, err := db.DB()
 		if err != nil {
@@ -31,4 +39,27 @@ func Setup(router *gin.Engine, db *gorm.DB) {
 			"database": "connected",
 		})
 	})
+	router.StaticFile("/docs/openapi.yaml", "./docs/openapi.yaml")
+	router.GET("/docs", func(c *gin.Context) {
+		c.Header("Content-Type", "text/html; charset=utf-8")
+		c.String(http.StatusOK, swaggerPage)
+	})
+
+	v1 := router.Group("/api/v1")
+	registerAuthRoutes(v1, deps.Auth, deps.AuthMiddleware)
 }
+
+const swaggerPage = `<!DOCTYPE html>
+<html>
+<head>
+  <title>Brothers IT PLC API</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css">
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+  <script>
+    SwaggerUIBundle({ url: "/docs/openapi.yaml", dom_id: "#swagger-ui" });
+  </script>
+</body>
+</html>`

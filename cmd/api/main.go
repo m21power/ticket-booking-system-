@@ -8,9 +8,15 @@ import (
 	"syscall"
 	"time"
 
+	"ticket-booking-system/internal/application/auth"
 	"ticket-booking-system/internal/config"
+	"ticket-booking-system/internal/delivery/http/handlers"
+	"ticket-booking-system/internal/delivery/http/middleware"
 	"ticket-booking-system/internal/delivery/http/routes"
 	"ticket-booking-system/internal/infrastructure/persistence/postgres"
+	"ticket-booking-system/internal/infrastructure/persistence/repositories"
+	"ticket-booking-system/internal/infrastructure/security"
+	"ticket-booking-system/internal/infrastructure/services"
 
 	"github.com/gin-gonic/gin"
 )
@@ -38,10 +44,29 @@ func main() {
 		gin.SetMode(gin.ReleaseMode)
 	}
 
+	// ----- dependency wiring -----
+	jwtService, err := security.NewJWTService(cfg.JWTSecret, cfg.JWTIssuer, cfg.AccessTokenTTL)
+	if err != nil {
+		log.Fatalf("JWT setup error: %v", err)
+	}
+
+	authService := auth.NewService(
+		repositories.NewUserRepository(db),
+		repositories.NewRefreshTokenRepository(db),
+		security.NewPasswordHasher(),
+		jwtService,
+		services.NewTokenGenerator(),
+		postgres.NewTxManager(db),
+		cfg.RefreshTokenTTL,
+	)
+
 	router := gin.New()
 	router.Use(gin.Logger(), gin.Recovery())
 
-	routes.Setup(router, db)
+	routes.Setup(router, db, routes.Deps{
+		Auth:           handlers.NewAuthHandler(authService),
+		AuthMiddleware: middleware.Authenticate(jwtService),
+	})
 
 	server := &http.Server{
 		Addr:              ":" + cfg.AppPort,
