@@ -6,9 +6,13 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 
 	"ticket-booking-system/internal/application/auth"
+	orgapp "ticket-booking-system/internal/application/organizer"
+	"ticket-booking-system/internal/delivery/http/middleware"
 	"ticket-booking-system/internal/delivery/http/response"
+	orgdomain "ticket-booking-system/internal/domain/organizer"
 	"ticket-booking-system/internal/domain/user"
 )
 
@@ -16,6 +20,7 @@ import (
 // Unknown errors are logged, and the client only sees a generic message.
 func respondError(c *gin.Context, err error) {
 	switch {
+	// authentication
 	case errors.Is(err, auth.ErrValidation):
 		response.Error(c, http.StatusUnprocessableEntity, "validation_failed", err.Error())
 	case errors.Is(err, auth.ErrInvalidCredentials):
@@ -28,8 +33,41 @@ func respondError(c *gin.Context, err error) {
 		response.Error(c, http.StatusConflict, "already_exists", "a user with this phone number already exists")
 	case errors.Is(err, user.ErrNotFound):
 		response.Error(c, http.StatusNotFound, "not_found", "user not found")
+
+	// organizers
+	case errors.Is(err, orgapp.ErrValidation):
+		response.Error(c, http.StatusUnprocessableEntity, "validation_failed", err.Error())
+	case errors.Is(err, orgdomain.ErrReasonRequired):
+		response.Error(c, http.StatusUnprocessableEntity, "validation_failed", "a reason is required")
+	case errors.Is(err, orgdomain.ErrNotFound):
+		response.Error(c, http.StatusNotFound, "not_found", "organizer not found")
+	case errors.Is(err, orgdomain.ErrAlreadyExists):
+		response.Error(c, http.StatusConflict, "already_exists", "you already have an organizer profile")
+	case errors.Is(err, orgdomain.ErrInvalidTransition):
+		response.Error(c, http.StatusConflict, "invalid_state", err.Error())
+
 	default:
 		log.Printf("internal error: %v", err)
 		response.Error(c, http.StatusInternalServerError, "internal_error", "internal server error")
 	}
+}
+
+// parseIDParam reads the :id path parameter, replying 400 if it is not a UUID.
+func parseIDParam(c *gin.Context) (uuid.UUID, bool) {
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		response.Error(c, http.StatusBadRequest, "invalid_id", "id must be a valid UUID")
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+// currentUserID reads the authenticated user's id, replying 401 if missing.
+func currentUserID(c *gin.Context) (uuid.UUID, bool) {
+	id, ok := middleware.UserIDFrom(c)
+	if !ok {
+		response.Error(c, http.StatusUnauthorized, "unauthorized", "authentication required")
+		return uuid.Nil, false
+	}
+	return id, true
 }

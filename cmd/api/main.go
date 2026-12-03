@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"ticket-booking-system/internal/application/auth"
+	orgapp "ticket-booking-system/internal/application/organizer"
 	"ticket-booking-system/internal/config"
 	"ticket-booking-system/internal/delivery/http/handlers"
 	"ticket-booking-system/internal/delivery/http/middleware"
@@ -60,11 +61,17 @@ func main() {
 		cfg.RefreshTokenTTL,
 	)
 
+	orgService := orgapp.NewService(
+		repositories.NewOrganizerRepository(db),
+		postgres.NewTxManager(db),
+	)
+
 	router := gin.New()
 	router.Use(gin.Logger(), gin.Recovery())
 
 	routes.Setup(router, db, routes.Deps{
 		Auth:           handlers.NewAuthHandler(authService),
+		Organizer:      handlers.NewOrganizerHandler(orgService),
 		AuthMiddleware: middleware.Authenticate(jwtService),
 	})
 

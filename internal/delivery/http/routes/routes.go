@@ -12,6 +12,7 @@ import (
 // Deps holds everything the routes need. Future modules add fields here.
 type Deps struct {
 	Auth           *handlers.AuthHandler
+	Organizer      *handlers.OrganizerHandler
 	AuthMiddleware gin.HandlerFunc
 }
 
@@ -47,6 +48,10 @@ func Setup(router *gin.Engine, db *gorm.DB, deps Deps) {
 
 	v1 := router.Group("/api/v1")
 	registerAuthRoutes(v1, deps.Auth, deps.AuthMiddleware)
+
+	if deps.Organizer != nil {
+		registerOrganizerRoutes(v1, deps.Organizer, deps.AuthMiddleware)
+	}
 }
 
 const swaggerPage = `<!DOCTYPE html>
