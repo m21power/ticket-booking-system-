@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+/vendor/
+/tmp/
+/bin/
+*.log
+.idea/
+.vscode/
