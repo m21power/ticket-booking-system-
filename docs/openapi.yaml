@@ -16,6 +16,7 @@ tags:
   - name: Authentication
   - name: Organizers
   - name: Admin - Organizers
+  - name: Events
 
 paths:
   /auth/register:
@@ -311,6 +312,207 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "500": { $ref: "#/components/responses/InternalError" }
+  /events:
+    get:
+      summary: List published events
+      description: Any authenticated user. Returns PUBLISHED events only, ordered by start time.
+      tags: [Events]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {
+            name: page,
+            in: query,
+            schema: { type: integer, minimum: 1, default: 1 },
+          }
+        - {
+            name: page_size,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 20 },
+          }
+      responses:
+        "200":
+          description: Page of events
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventListEnvelope" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    post:
+      summary: Create an event
+      description: |
+        Role ORGANIZER with an organizer profile. The event starts as DRAFT.
+        Allowed while the organizer is still PENDING; only publishing needs approval.
+      tags: [Events]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventRequest" }
+      responses:
+        "201":
+          description: Event created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventEnvelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /events/{id}:
+    parameters:
+      - {
+          name: id,
+          in: path,
+          required: true,
+          schema: { type: string, format: uuid },
+        }
+    get:
+      summary: Retrieve event details
+      description: |
+        Any authenticated user. Published (and later cancelled) events are visible to everyone.
+        Drafts are visible only to the owning organizer and admins; others get 404.
+      tags: [Events]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Event
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventEnvelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    patch:
+      summary: Update an event
+      description: |
+        Role ORGANIZER, owner only. Send only the fields to change. An empty string clears an
+        optional field. Cancelled events cannot be edited.
+      tags: [Events]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventPatchRequest" }
+      responses:
+        "200":
+          description: Updated event
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventEnvelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /events/{id}/publish:
+    post:
+      summary: Publish an event
+      description: |
+        Role ORGANIZER, owner only. Requires an APPROVED organizer, at least one active
+        ticket type, and an event that has not ended. Allowed only from DRAFT.
+      tags: [Events]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+      responses:
+        "200":
+          description: Published event
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventEnvelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /events/{id}/cancel:
+    post:
+      summary: Cancel an event
+      description: Role ORGANIZER, owner only. Allowed from DRAFT or PUBLISHED.
+      tags: [Events]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {
+            name: id,
+            in: path,
+            required: true,
+            schema: { type: string, format: uuid },
+          }
+      responses:
+        "200":
+          description: Cancelled event
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventEnvelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /events/{id}/ticket-types:
+    parameters:
+      - {
+          name: id,
+          in: path,
+          required: true,
+          schema: { type: string, format: uuid },
+        }
+    get:
+      summary: List ticket types of an event
+      description: Any authenticated user who may see the event. `available` = total - sold - reserved.
+      tags: [Events]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Ticket types
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TicketTypeListEnvelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    post:
+      summary: Create a ticket type
+      description: Role ORGANIZER, owner only. Not allowed on cancelled events.
+      tags: [Events]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TicketTypeRequest" }
+      responses:
+        "201":
+          description: Ticket type created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TicketTypeEnvelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
 
 components:
   securitySchemes:
@@ -480,3 +682,119 @@ components:
         rejection_reason: { type: string, nullable: true }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+      EventRequest:
+        type: object
+        required: [title, venue, starts_at, ends_at]
+        properties:
+          title: { type: string, maxLength: 200, example: Addis Music Night }
+          description: { type: string, maxLength: 5000 }
+          category: { type: string, maxLength: 100 }
+          venue: { type: string, maxLength: 255, example: Millennium Hall }
+          address: { type: string }
+          image_url: { type: string, format: uri }
+          starts_at: { type: string, format: date-time }
+          ends_at:
+            {
+              type: string,
+              format: date-time,
+              description: Must be after starts_at,
+            }
+
+    EventPatchRequest:
+      type: object
+      description: Any subset of the EventRequest fields.
+      properties:
+        title: { type: string }
+        description: { type: string }
+        category: { type: string }
+        venue: { type: string }
+        address: { type: string }
+        image_url: { type: string }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+
+    Event:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        organizer_id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        category: { type: string, nullable: true }
+        venue: { type: string }
+        address: { type: string, nullable: true }
+        image_url: { type: string, nullable: true }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        status: { type: string, enum: [DRAFT, PUBLISHED, CANCELLED] }
+        published_at: { type: string, format: date-time, nullable: true }
+        cancelled_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    EventEnvelope:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/Event" }
+
+    EventListEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            items:
+              { type: array, items: { $ref: "#/components/schemas/Event" } }
+            page: { type: integer }
+            page_size: { type: integer }
+            total: { type: integer, format: int64 }
+
+    TicketTypeRequest:
+      type: object
+      required: [name, price, total_quantity]
+      properties:
+        name: { type: string, maxLength: 120, example: Regular }
+        description: { type: string }
+        price:
+          {
+            type: string,
+            description: "Decimal with at most 2 places; a JSON number also works",
+            example: "150.00",
+          }
+        total_quantity: { type: integer, minimum: 1 }
+        max_per_purchase:
+          { type: integer, minimum: 1, maximum: 100, default: 10 }
+        sale_starts_at: { type: string, format: date-time, nullable: true }
+        sale_ends_at: { type: string, format: date-time, nullable: true }
+
+    TicketType:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        event_id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        price: { type: string, example: "150.00" }
+        total_quantity: { type: integer }
+        available: { type: integer }
+        max_per_purchase: { type: integer }
+        sale_starts_at: { type: string, format: date-time, nullable: true }
+        sale_ends_at: { type: string, format: date-time, nullable: true }
+        is_active: { type: boolean }
+
+    TicketTypeEnvelope:
+      type: object
+      properties:
+        data: { $ref: "#/components/schemas/TicketType" }
+
+    TicketTypeListEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            items:
+              {
+                type: array,
+                items: { $ref: "#/components/schemas/TicketType" },
+              }
