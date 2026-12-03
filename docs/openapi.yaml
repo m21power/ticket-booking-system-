@@ -1,0 +1,257 @@
+openapi: 3.0.3
+
+info:
+  title: Brothers IT PLC Ticket Booking API
+  version: 1.0.0
+  description: |
+    API for the ticket booking platform.
+
+    Successful responses are wrapped as `{"data": ...}`.
+    Errors are returned as `{"error": {"code": "...", "message": "..."}}`.
+
+servers:
+  - url: http://localhost:8080/api/v1
+
+tags:
+  - name: Authentication
+
+paths:
+  /auth/register:
+    post:
+      summary: Register a new account
+      description: |
+        Public. Creates a user and logs them in. Role may be ATTENDEE (default)
+        or ORGANIZER. ADMIN, POS and SCANNER accounts cannot self-register.
+      tags: [Authentication]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthEnvelope"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409":
+          description: Phone number already registered
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /auth/login:
+    post:
+      summary: Authenticate with phone and password
+      description: Public.
+      tags: [Authentication]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthEnvelope"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401":
+          description: Invalid phone or password
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+        "403":
+          description: Account is disabled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /auth/refresh:
+    post:
+      summary: Exchange a refresh token for a new token pair
+      description: |
+        Public. Refresh tokens are single-use (rotation). Presenting an already
+        used token revokes all sessions of that user.
+      tags: [Authentication]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: New token pair issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthEnvelope"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401":
+          description: Invalid, expired or already used refresh token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+        "403":
+          description: Account is disabled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /auth/logout:
+    post:
+      summary: Revoke a refresh token
+      description: Public. Idempotent; unknown or already revoked tokens still return 204.
+      tags: [Authentication]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "204":
+          description: Logged out
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /auth/me:
+    get:
+      summary: Get the current user
+      description: Requires a valid access token. Any role.
+      tags: [Authentication]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/User" }
+        "401":
+          description: Missing, invalid or expired access token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+        "404":
+          description: User no longer exists
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    BadRequest:
+      description: Malformed JSON
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    ValidationFailed:
+      description: Input failed business validation
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [full_name, phone, password]
+      properties:
+        full_name: { type: string, maxLength: 150, example: Abel Tesfaye }
+        phone:
+          type: string
+          description: 9-15 digits, optionally starting with +
+          example: "+251911000001"
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+        role:
+          type: string
+          enum: [ATTENDEE, ORGANIZER]
+          default: ATTENDEE
+
+    LoginRequest:
+      type: object
+      required: [phone, password]
+      properties:
+        phone: { type: string, example: "+251911000001" }
+        password: { type: string, format: password }
+
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string }
+
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        full_name: { type: string }
+        phone: { type: string, nullable: true }
+        email: { type: string, nullable: true }
+        role:
+          type: string
+          enum: [ADMIN, ORGANIZER, ATTENDEE, POS, SCANNER]
+        active: { type: boolean }
+        created_at: { type: string, format: date-time }
+
+    Tokens:
+      type: object
+      properties:
+        access_token:
+          { type: string, description: Short-lived JWT (15 minutes by default) }
+        refresh_token: { type: string, description: Single-use opaque token }
+        token_type: { type: string, example: Bearer }
+        expires_at:
+          { type: string, format: date-time, description: Access token expiry }
+
+    AuthEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            user: { $ref: "#/components/schemas/User" }
+            tokens: { $ref: "#/components/schemas/Tokens" }
+
+    ErrorEnvelope:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: validation_failed }
+            message: { type: string }
