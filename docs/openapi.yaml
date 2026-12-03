@@ -14,6 +14,8 @@ servers:
 
 tags:
   - name: Authentication
+  - name: Organizers
+  - name: Admin - Organizers
 
 paths:
   /auth/register:
@@ -28,21 +30,15 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              $ref: "#/components/schemas/RegisterRequest"
+            schema: { $ref: "#/components/schemas/RegisterRequest" }
       responses:
         "201":
           description: Account created
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/AuthEnvelope"
+              schema: { $ref: "#/components/schemas/AuthEnvelope" }
         "400": { $ref: "#/components/responses/BadRequest" }
-        "409":
-          description: Phone number already registered
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
         "500": { $ref: "#/components/responses/InternalError" }
 
@@ -56,26 +52,16 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              $ref: "#/components/schemas/LoginRequest"
+            schema: { $ref: "#/components/schemas/LoginRequest" }
       responses:
         "200":
           description: Authenticated
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/AuthEnvelope"
+              schema: { $ref: "#/components/schemas/AuthEnvelope" }
         "400": { $ref: "#/components/responses/BadRequest" }
-        "401":
-          description: Invalid phone or password
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
-        "403":
-          description: Account is disabled
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "500": { $ref: "#/components/responses/InternalError" }
 
   /auth/refresh:
@@ -90,26 +76,16 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              $ref: "#/components/schemas/RefreshRequest"
+            schema: { $ref: "#/components/schemas/RefreshRequest" }
       responses:
         "200":
           description: New token pair issued
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/AuthEnvelope"
+              schema: { $ref: "#/components/schemas/AuthEnvelope" }
         "400": { $ref: "#/components/responses/BadRequest" }
-        "401":
-          description: Invalid, expired or already used refresh token
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
-        "403":
-          description: Account is disabled
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "500": { $ref: "#/components/responses/InternalError" }
 
   /auth/logout:
@@ -122,8 +98,7 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              $ref: "#/components/schemas/RefreshRequest"
+            schema: { $ref: "#/components/schemas/RefreshRequest" }
       responses:
         "204":
           description: Logged out
@@ -135,8 +110,7 @@ paths:
       summary: Get the current user
       description: Requires a valid access token. Any role.
       tags: [Authentication]
-      security:
-        - bearerAuth: []
+      security: [{ bearerAuth: [] }]
       responses:
         "200":
           description: Current user
@@ -146,16 +120,196 @@ paths:
                 type: object
                 properties:
                   data: { $ref: "#/components/schemas/User" }
-        "401":
-          description: Missing, invalid or expired access token
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /organizers/me:
+    post:
+      summary: Create my organizer profile
+      description: Role ORGANIZER. One profile per user. Starts as PENDING until an admin approves it.
+      tags: [Organizers]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrganizerRequest" }
+      responses:
+        "201": { $ref: "#/components/responses/OrganizerOK" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    get:
+      summary: Get my organizer profile
+      description: Role ORGANIZER.
+      tags: [Organizers]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/OrganizerOK" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    put:
+      summary: Update my organizer profile
+      description: |
+        Role ORGANIZER. Replaces the editable fields. Editing a REJECTED profile
+        resubmits it (status returns to PENDING).
+      tags: [Organizers]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrganizerRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/OrganizerOK" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /admin/organizers:
+    get:
+      summary: List organizers
+      description: Role ADMIN.
+      tags: [Admin - Organizers]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - {
+            name: status,
+            in: query,
+            schema:
+              { type: string, enum: [PENDING, APPROVED, REJECTED, SUSPENDED] },
+          }
+        - {
+            name: page,
+            in: query,
+            schema: { type: integer, minimum: 1, default: 1 },
+          }
+        - {
+            name: page_size,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 20 },
+          }
+      responses:
+        "200":
+          description: Page of organizers
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
-        "404":
-          description: User no longer exists
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        {
+                          type: array,
+                          items: { $ref: "#/components/schemas/Organizer" },
+                        }
+                      page: { type: integer }
+                      page_size: { type: integer }
+                      total: { type: integer, format: int64 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /admin/organizers/{id}:
+    get:
+      summary: Get an organizer
+      description: Role ADMIN.
+      tags: [Admin - Organizers]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/OrganizerId" }]
+      responses:
+        "200": { $ref: "#/components/responses/OrganizerOK" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /admin/organizers/{id}/approve:
+    post:
+      summary: Approve a pending organizer
+      description: Role ADMIN. Allowed only from PENDING.
+      tags: [Admin - Organizers]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/OrganizerId" }]
+      responses:
+        "200": { $ref: "#/components/responses/OrganizerOK" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /admin/organizers/{id}/reject:
+    post:
+      summary: Reject a pending organizer
+      description: Role ADMIN. Allowed only from PENDING. A reason is required.
+      tags: [Admin - Organizers]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/OrganizerId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  { type: string, example: Business documents are incomplete }
+      responses:
+        "200": { $ref: "#/components/responses/OrganizerOK" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /admin/organizers/{id}/suspend:
+    post:
+      summary: Suspend an approved organizer
+      description: Role ADMIN. Allowed only from APPROVED.
+      tags: [Admin - Organizers]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/OrganizerId" }]
+      responses:
+        "200": { $ref: "#/components/responses/OrganizerOK" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
+
+  /admin/organizers/{id}/reinstate:
+    post:
+      summary: Reinstate a suspended organizer
+      description: Role ADMIN. Allowed only from SUSPENDED; returns the organizer to APPROVED.
+      tags: [Admin - Organizers]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: "#/components/parameters/OrganizerId" }]
+      responses:
+        "200": { $ref: "#/components/responses/OrganizerOK" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "500": { $ref: "#/components/responses/InternalError" }
 
 components:
@@ -165,9 +319,16 @@ components:
       scheme: bearer
       bearerFormat: JWT
 
+  parameters:
+    OrganizerId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
   responses:
     BadRequest:
-      description: Malformed JSON
+      description: Malformed JSON or invalid id
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorEnvelope" }
@@ -176,11 +337,39 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    Unauthorized:
+      description: Missing or invalid credentials, or invalid or expired token
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    Forbidden:
+      description: Authenticated, but the role is not allowed or the account is disabled
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    Conflict:
+      description: Duplicate resource, or the action is not allowed in the current status
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
     InternalError:
       description: Unexpected server error
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    OrganizerOK:
+      description: Organizer
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data: { $ref: "#/components/schemas/Organizer" }
 
   schemas:
     RegisterRequest:
@@ -232,11 +421,18 @@ components:
       type: object
       properties:
         access_token:
-          { type: string, description: Short-lived JWT (15 minutes by default) }
-        refresh_token: { type: string, description: Single-use opaque token }
+          {
+            type: string,
+            description: "Short-lived JWT (15 minutes by default)",
+          }
+        refresh_token: { type: string, description: "Single-use opaque token" }
         token_type: { type: string, example: Bearer }
         expires_at:
-          { type: string, format: date-time, description: Access token expiry }
+          {
+            type: string,
+            format: date-time,
+            description: "Access token expiry",
+          }
 
     AuthEnvelope:
       type: object
@@ -255,3 +451,32 @@ components:
           properties:
             code: { type: string, example: validation_failed }
             message: { type: string }
+
+    OrganizerRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 200, example: Acme Events }
+        description: { type: string, maxLength: 2000 }
+        contact_email: { type: string, format: email }
+        contact_phone:
+          {
+            type: string,
+            description: "9-15 digits, optionally starting with +",
+          }
+
+    Organizer:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        owner_user_id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        contact_email: { type: string, nullable: true }
+        contact_phone: { type: string, nullable: true }
+        status: { type: string, enum: [PENDING, APPROVED, REJECTED, SUSPENDED] }
+        approved_by: { type: string, format: uuid, nullable: true }
+        approved_at: { type: string, format: date-time, nullable: true }
+        rejection_reason: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
