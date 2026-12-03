@@ -9,12 +9,14 @@ import (
 )
 
 type ListFilter struct {
-	AttendeeID  *uuid.UUID // attendee: own bookings
-	OrganizerID *uuid.UUID // organizer: bookings of own events
-	EventID     *uuid.UUID
-	Status      *Status
-	Limit       int
-	Offset      int
+	SoldByStaffID *uuid.UUID // POS: sales made by this staff member
+	Channel       *Channel   // optional sales channel
+	AttendeeID    *uuid.UUID // attendee: own bookings
+	OrganizerID   *uuid.UUID // organizer: bookings of own events
+	EventID       *uuid.UUID
+	Status        *Status
+	Limit         int
+	Offset        int
 }
 
 type Repository interface {

@@ -151,3 +151,16 @@ func toStaffList(rows []staffRow) []*sfdomain.Staff {
 	}
 	return out
 }
+
+// GetByUserID finds the staff row of a logged-in user (one row per user).
+func (r *StaffRepository) GetByUserID(ctx context.Context, userID uuid.UUID) (*sfdomain.Staff, error) {
+	var rows []staffRow
+	err := r.joined(ctx).Select(staffSelect).Where("s.user_id = ?", userID).Limit(1).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, sfdomain.ErrNotFound
+	}
+	return rows[0].toDomain(), nil
+}

@@ -23,6 +23,176 @@ tags:
   - name: Staff
 
 paths:
+  /tickets/validate:
+    post:
+      tags: [Check-in]
+      summary: Validate a scanned QR code and check the ticket in
+      description: >-
+        Scanner staff only. The scanner must be active, belong to an approved
+        organizer and be assigned to the ticket's event. Every processed scan
+        answers 200 and is recorded: read "valid" and "reason" in the body.
+        A ticket is redeemed exactly once, even if several scanners scan it at
+        the same moment. Rejection reasons are INVALID_TOKEN, NOT_ASSIGNED,
+        ALREADY_USED, TICKET_CANCELLED, EVENT_CANCELLED, EVENT_ENDED and
+        BOOKING_NOT_CONFIRMED.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketValidateRequest"
+      responses:
+        "200":
+          description: Scan processed. The ticket is valid, or it was rejected with a reason.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketValidateEnvelope"
+        "400":
+          description: Invalid JSON
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Not scanner staff, inactive, or organizer not approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: qr_token missing or too long
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /pos/sales:
+    post:
+      tags: [POS]
+      summary: Record a point-of-sale cash sale
+      description: >-
+        POS staff only. In one transaction the stock is reserved and committed,
+        a CONFIRMED booking with sales_channel POS is created, a CASH payment is
+        recorded as SUCCESS and the tickets are issued. The staff member must be
+        active and assigned to the event. Send an Idempotency-Key header to make
+        retries safe: a repeated key returns the original sale and sells nothing again.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/POSSaleRequest"
+      responses:
+        "201":
+          description: Sale recorded and tickets issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/POSSaleEnvelope"
+        "400":
+          description: Invalid JSON
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Not POS staff, inactive, or not assigned to the event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Insufficient stock, or event or ticket type not on sale
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags: [POS]
+      summary: List point-of-sale sales
+      description: >-
+        POS staff see their own sales, organizers see POS sales of their events,
+        admins see all POS sales.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: event_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: A page of POS sales
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingListEnvelope"
+        "400":
+          description: Invalid event_id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Role not allowed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
   /auth/register:
     post:
       summary: Register a new account
@@ -1460,6 +1630,153 @@ components:
               data: { $ref: "#/components/schemas/Organizer" }
 
   schemas:
+    TicketValidateRequest:
+      type: object
+      required: [qr_token]
+      properties:
+        qr_token:
+          type: string
+          maxLength: 200
+          description: The token read from the ticket's QR code.
+    TicketValidateResult:
+      type: object
+      properties:
+        valid:
+          type: boolean
+        reason:
+          type: string
+          nullable: true
+          enum:
+            - INVALID_TOKEN
+            - NOT_ASSIGNED
+            - ALREADY_USED
+            - TICKET_CANCELLED
+            - EVENT_CANCELLED
+            - EVENT_ENDED
+            - BOOKING_NOT_CONFIRMED
+        message:
+          type: string
+        ticket:
+          type: object
+          nullable: true
+          description: Absent for INVALID_TOKEN.
+          properties:
+            id:
+              type: string
+              format: uuid
+            ticket_number:
+              type: string
+            ticket_type:
+              type: string
+            customer_name:
+              type: string
+            event_id:
+              type: string
+              format: uuid
+            status:
+              type: string
+              example: USED
+            used_at:
+              type: string
+              format: date-time
+              nullable: true
+        scanned_at:
+          type: string
+          format: date-time
+    TicketValidateEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/TicketValidateResult"
+    POSSaleRequest:
+      type: object
+      required: [event_id, items]
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            required: [ticket_type_id, quantity]
+            properties:
+              ticket_type_id:
+                type: string
+                format: uuid
+              quantity:
+                type: integer
+                minimum: 1
+        customer_name:
+          type: string
+          maxLength: 150
+          description: "Defaults to Walk-in customer when omitted."
+        customer_phone:
+          type: string
+          maxLength: 30
+        customer_email:
+          type: string
+          format: email
+          maxLength: 255
+    POSPayment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+        method:
+          type: string
+          enum: [CASH]
+        status:
+          type: string
+          enum: [SUCCESS]
+        amount:
+          type: string
+          example: "700.00"
+        currency:
+          type: string
+          example: ETB
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+    POSTicket:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        ticket_number:
+          type: string
+        ticket_type_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          example: ACTIVE
+        qr_token:
+          type: string
+          description: Secret QR token to print on the ticket. Only its hash is stored.
+    POSSale:
+      type: object
+      properties:
+        booking:
+          $ref: "#/components/schemas/Booking"
+        payment:
+          $ref: "#/components/schemas/POSPayment"
+        tickets:
+          type: array
+          items:
+            $ref: "#/components/schemas/POSTicket"
+    POSSaleEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/POSSale"
     RegisterRequest:
       type: object
       required: [full_name, phone, password]

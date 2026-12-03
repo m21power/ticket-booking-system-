@@ -29,6 +29,17 @@ func ApplyConstraints(db *gorm.DB) error {
 			ON bookings (attendee_user_id, idempotency_key)
 			WHERE idempotency_key IS NOT NULL AND attendee_user_id IS NOT NULL`,
 
+		`CREATE UNIQUE INDEX IF NOT EXISTS uq_bookings_staff_idempotency
+			ON bookings (sold_by_staff_id, idempotency_key)
+			WHERE idempotency_key IS NOT NULL AND sold_by_staff_id IS NOT NULL`,
+
+		`DO $$ BEGIN
+			IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_booking_pos_staff') THEN
+				ALTER TABLE bookings ADD CONSTRAINT chk_booking_pos_staff
+				CHECK (sales_channel <> 'POS' OR sold_by_staff_id IS NOT NULL);
+			END IF;
+		END $$`,
+
 		`CREATE INDEX IF NOT EXISTS idx_bookings_pending_expiry
 			ON bookings (reservation_expires_at) WHERE status = 'PENDING'`,
 

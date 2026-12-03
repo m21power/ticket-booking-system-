@@ -94,6 +94,12 @@ func (r *BookingRepository) List(ctx context.Context, f bkdomain.ListFilter) ([]
 		if f.Status != nil {
 			q = q.Where("bookings.status = ?", string(*f.Status))
 		}
+		if f.SoldByStaffID != nil {
+			q = q.Where("bookings.sold_by_staff_id = ?", *f.SoldByStaffID)
+		}
+		if f.Channel != nil {
+			q = q.Where("bookings.sales_channel = ?", string(*f.Channel))
+		}
 		return q
 	}
 
@@ -147,7 +153,8 @@ func (r *BookingRepository) ListExpiredPending(ctx context.Context, now time.Tim
 func mapBookingCreateError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" &&
-		pgErr.ConstraintName == "uq_bookings_attendee_idempotency" {
+		(pgErr.ConstraintName == "uq_bookings_attendee_idempotency" ||
+			pgErr.ConstraintName == "uq_bookings_staff_idempotency") {
 		return bkdomain.ErrDuplicateRequest
 	}
 	return err
@@ -188,4 +195,19 @@ func bookingToDomain(m *models.Booking) *bkdomain.Booking {
 		})
 	}
 	return b
+}
+
+// GetByStaffIdempotencyKey finds a POS sale by (staff member, key).
+// It lets a retried sale return the original instead of selling twice.
+func (r *BookingRepository) GetByStaffIdempotencyKey(ctx context.Context, staffID uuid.UUID, key string) (*bkdomain.Booking, error) {
+	var m models.Booking
+	err := postgres.DBFromContext(ctx, r.db).Preload("Items").
+		First(&m, "sold_by_staff_id = ? AND idempotency_key = ?", staffID, key).Error
+	if err != nil {
+		if isNotFound(err) {
+			return nil, bkdomain.ErrNotFound
+		}
+		return nil, err
+	}
+	return bookingToDomain(&m), nil
 }

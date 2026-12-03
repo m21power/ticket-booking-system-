@@ -9,4 +9,5 @@ var (
 	ErrOrganizerNotApproved = errors.New("organizer not approved")
 	ErrStaffInactive        = errors.New("staff member is inactive")
 	ErrEventCancelled       = errors.New("event has been cancelled")
+	ErrWrongStaffType       = errors.New("staff member is not POS staff")
 )

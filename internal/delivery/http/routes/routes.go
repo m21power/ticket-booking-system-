@@ -18,6 +18,8 @@ type Deps struct {
 	Payment        *handlers.PaymentHandler
 	Ticket         *handlers.TicketHandler
 	Staff          *handlers.StaffHandler
+	POS            *handlers.POSHandler
+	Checkin        *handlers.CheckinHandler
 	AuthMiddleware gin.HandlerFunc
 }
 
@@ -71,6 +73,12 @@ func Setup(router *gin.Engine, db *gorm.DB, deps Deps) {
 	}
 	if deps.Staff != nil {
 		registerStaffRoutes(v1, deps.Staff, deps.AuthMiddleware)
+	}
+	if deps.POS != nil {
+		registerPOSRoutes(v1, deps.POS, deps.AuthMiddleware)
+	}
+	if deps.Checkin != nil {
+		registerCheckinRoutes(v1, deps.Checkin, deps.AuthMiddleware)
 	}
 }
 

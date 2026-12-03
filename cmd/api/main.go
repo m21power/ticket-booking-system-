@@ -12,9 +12,11 @@ import (
 
 	"ticket-booking-system/internal/application/auth"
 	bookingapp "ticket-booking-system/internal/application/booking"
+	checkinapp "ticket-booking-system/internal/application/checkin"
 	eventapp "ticket-booking-system/internal/application/event"
 	orgapp "ticket-booking-system/internal/application/organizer"
 	paymentapp "ticket-booking-system/internal/application/payment"
+	posapp "ticket-booking-system/internal/application/pos"
 	staffapp "ticket-booking-system/internal/application/staff"
 	ticketapp "ticket-booking-system/internal/application/ticket"
 	"ticket-booking-system/internal/config"
@@ -112,6 +114,27 @@ func main() {
 		postgres.NewTxManager(db),
 	)
 
+	posService := posapp.NewService(
+		repositories.NewBookingRepository(db),
+		repositories.NewInventoryRepository(db),
+		repositories.NewPaymentRepository(db),
+		ticketRepo,
+		repositories.NewStaffRepository(db),
+		repositories.NewEventRepository(db),
+		repositories.NewOrganizerRepository(db),
+		qr,
+		postgres.NewTxManager(db),
+	)
+
+	checkinService := checkinapp.NewService(
+		repositories.NewCheckinRepository(db),
+		repositories.NewStaffRepository(db),
+		repositories.NewEventRepository(db),
+		repositories.NewOrganizerRepository(db),
+		qr,
+		postgres.NewTxManager(db),
+	)
+
 	router := gin.New()
 	router.Use(gin.Logger(), gin.Recovery())
 
@@ -123,6 +146,8 @@ func main() {
 		Payment:        handlers.NewPaymentHandler(paymentService),
 		Ticket:         handlers.NewTicketHandler(ticketService),
 		Staff:          handlers.NewStaffHandler(staffService),
+		POS:            handlers.NewPOSHandler(posService),
+		Checkin:        handlers.NewCheckinHandler(checkinService),
 		AuthMiddleware: middleware.Authenticate(jwtService),
 	})
 

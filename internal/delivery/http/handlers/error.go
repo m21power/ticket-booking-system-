@@ -10,14 +10,17 @@ import (
 
 	"ticket-booking-system/internal/application/auth"
 	bookingapp "ticket-booking-system/internal/application/booking"
+	checkinapp "ticket-booking-system/internal/application/checkin"
 	eventapp "ticket-booking-system/internal/application/event"
 	orgapp "ticket-booking-system/internal/application/organizer"
 	paymentapp "ticket-booking-system/internal/application/payment"
+	posapp "ticket-booking-system/internal/application/pos"
 	staffapp "ticket-booking-system/internal/application/staff"
 	ticketapp "ticket-booking-system/internal/application/ticket"
 	"ticket-booking-system/internal/delivery/http/middleware"
 	"ticket-booking-system/internal/delivery/http/response"
 	bkdomain "ticket-booking-system/internal/domain/booking"
+	ckdomain "ticket-booking-system/internal/domain/checkin"
 	evdomain "ticket-booking-system/internal/domain/event"
 	orgdomain "ticket-booking-system/internal/domain/organizer"
 	pmdomain "ticket-booking-system/internal/domain/payment"
@@ -96,6 +99,20 @@ func respondError(c *gin.Context, err error) {
 	case errors.Is(err, pmdomain.ErrDuplicateRequest):
 		response.Error(c, http.StatusConflict, "duplicate_request", "a payment for this booking is already in progress")
 		// staff
+	case errors.Is(err, checkinapp.ErrValidation):
+		response.Error(c, http.StatusUnprocessableEntity, "validation_failed", err.Error())
+	case errors.Is(err, checkinapp.ErrNotAuthorized):
+		response.Error(c, http.StatusForbidden, "forbidden", err.Error())
+	case errors.Is(err, ckdomain.ErrNotScanner):
+		response.Error(c, http.StatusForbidden, "forbidden", "only scanner staff can validate tickets")
+	case errors.Is(err, posapp.ErrValidation):
+		response.Error(c, http.StatusUnprocessableEntity, "validation_failed", err.Error())
+	case errors.Is(err, posapp.ErrNotAuthorized):
+		response.Error(c, http.StatusForbidden, "forbidden", err.Error())
+	case errors.Is(err, sfdomain.ErrWrongStaffType):
+		response.Error(c, http.StatusForbidden, "forbidden", "only POS staff can record sales")
+	case errors.Is(err, bkdomain.ErrDuplicateRequest):
+		response.Error(c, http.StatusConflict, "duplicate_request", "this request is already being processed")
 	case errors.Is(err, staffapp.ErrValidation):
 		response.Error(c, http.StatusUnprocessableEntity, "validation_failed", err.Error())
 	case errors.Is(err, sfdomain.ErrNotFound):

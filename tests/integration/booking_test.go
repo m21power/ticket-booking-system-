@@ -20,9 +20,11 @@ import (
 
 	"ticket-booking-system/internal/application/auth"
 	bookingapp "ticket-booking-system/internal/application/booking"
+	checkinapp "ticket-booking-system/internal/application/checkin"
 	eventapp "ticket-booking-system/internal/application/event"
 	orgapp "ticket-booking-system/internal/application/organizer"
 	paymentapp "ticket-booking-system/internal/application/payment"
+	posapp "ticket-booking-system/internal/application/pos"
 	staffapp "ticket-booking-system/internal/application/staff"
 	ticketapp "ticket-booking-system/internal/application/ticket"
 	"ticket-booking-system/internal/delivery/http/handlers"
@@ -82,6 +84,15 @@ func newBookingApp(t *testing.T) (*gin.Engine, *gorm.DB, *bookingapp.Service) {
 		repositories.NewInventoryRepository(db), ticketRepo, qr, tx,
 	)
 	ticketSvc := ticketapp.NewService(ticketRepo, orgRepo, qr)
+	checkinSvc := checkinapp.NewService(
+		repositories.NewCheckinRepository(db), repositories.NewStaffRepository(db),
+		eventRepo, orgRepo, qr, tx,
+	)
+	posSvc := posapp.NewService(
+		repositories.NewBookingRepository(db), repositories.NewInventoryRepository(db),
+		repositories.NewPaymentRepository(db), ticketRepo, repositories.NewStaffRepository(db),
+		eventRepo, orgRepo, qr, tx,
+	)
 
 	staffSvc := staffapp.NewService(
 		repositories.NewStaffRepository(db), userRepo, orgRepo, eventRepo,
@@ -97,6 +108,8 @@ func newBookingApp(t *testing.T) (*gin.Engine, *gorm.DB, *bookingapp.Service) {
 		Payment:        handlers.NewPaymentHandler(paymentSvc),
 		Ticket:         handlers.NewTicketHandler(ticketSvc),
 		Staff:          handlers.NewStaffHandler(staffSvc),
+		POS:            handlers.NewPOSHandler(posSvc),
+		Checkin:        handlers.NewCheckinHandler(checkinSvc),
 		AuthMiddleware: middleware.Authenticate(jwtSvc),
 	})
 	return r, db, bookingSvc
